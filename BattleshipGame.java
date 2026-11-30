@@ -3,6 +3,11 @@ import java.util.Scanner;
 
 public class BattleshipGame {
     
+    boolean gameOver = false;
+    
+    private static final Scanner s = new Scanner(System.in);
+    
+    //some neat info about ships and stuff
     private static String[] shipNames = {"Destroyer", "Submarine", "Cruiser", "Battleship", "Carrier"};
     private static String[] shipMarkers = {"D", "S", "C", "B", "K"};
     private static int[] shipLengths = {2, 3, 3, 4, 5};
@@ -10,6 +15,10 @@ public class BattleshipGame {
     //list of ship objects for each player, each containing positions and sunk status
     private Ship[] playerOneShipObjects = new Ship[5];
     private Ship[] playerTwoShipObjects = new Ship[5];
+    
+    //amount of ships sunk
+    private int playerOneSunk = 0; //how many of player one's ships have sunk
+    private int playerTwoSunk = 0; //how many of player two's ships have sunk
     
     //matrixes displaying ship locations for each player
     private String[][] playerOneShips;
@@ -21,6 +30,9 @@ public class BattleshipGame {
     
     private int rows = 10;
     private int columns = 10;
+
+    //wait time between turns in seconds
+    private int waitTime = 3;
     
     public BattleshipGame() {
         
@@ -35,7 +47,7 @@ public class BattleshipGame {
             Arrays.fill(playerTwoShips[i], "~");
         }
         
-        // populate empty hit fields
+        //populate empty hit fields
         
         playerOneHitField = new String[rows][columns];
         for (int i = 0; i < rows; i++) {
@@ -51,8 +63,80 @@ public class BattleshipGame {
     public void begin() {
         
         selectShipPlacements(1);
-        createSpace();
+        moveToNextPlayer();
         selectShipPlacements(2);
+        moveToNextPlayer();
+        
+        int playerCounter = 1;
+        
+        while (!gameOver) {
+
+            //select matrixes to display for the current player
+            String[][] currentPlayerShips = playerOneShips;
+            String[][] currentHitField = playerOneHitField;
+
+            if (playerCounter % 2 == 0) {
+                currentPlayerShips = playerTwoShips;
+                currentHitField = playerTwoHitField;
+            } 
+            
+            int currentPlayer = playerCounter % 2;
+            if (currentPlayer == 0) {
+                currentPlayer = 2;
+            }
+
+            //show current player's ships and hit field
+            displayMatrix(currentPlayerShips);
+            displayMatrix(currentHitField);
+            System.out.println("Player " + currentPlayer);
+            System.out.println("Input attack coordinate");
+
+            //attempt to attack based off input coordinate
+            String attackCoord = s.nextLine();
+            int[] convertedAttackCoord = convertCoords(attackCoord);
+            if (convertedAttackCoord[0] != -1) {
+                
+                int attackOutput = attack(currentPlayer, convertedAttackCoord);
+
+                //reprompt player if coordinate has already been attacked
+                if (attackOutput == -1) {
+                    playerCounter--;
+                
+                //if it was a hit, check if someone has won. If not, current player goes again
+                } else if (attackOutput == 1) {
+
+                    //check if current player has won the game
+                    if ((playerOneSunk == 5) || (playerTwoSunk == 5)) {
+                        gameOver = true;
+                        System.out.println("\nPLAYER " + currentPlayer + " HAS WON THE GAME");
+
+                        System.out.println("\nPlayer 1 Ships:");
+                        displayMatrix(playerOneShips);
+
+                        System.out.println("\nPlayer 2 Ships:");
+                        displayMatrix(playerTwoShips);
+
+                    //otherwise, allow current player to attack again
+                    } else {
+                        playerCounter--;
+                    }
+                
+                //if it was a miss, move to next player
+                } else {
+                    
+                    displayMatrix(currentHitField);
+                    moveToNextPlayer();
+                }
+                
+            
+            //reprompt player if coordinate was out of bounds
+            } else {
+                System.out.println("\nAttack coordinate was out of bounds. Try again.\n");
+                playerCounter--;
+            }
+            
+            playerCounter++;
+        }
         
     }
     
@@ -86,7 +170,6 @@ public class BattleshipGame {
     private void selectShipPlacements(int player) {
         
         //select corresponding matrix and ship object list for given player
-        Scanner s = new Scanner(System.in);
         String[][] playerShipMatrix = playerOneShips;
         if (player == 2) {
             playerShipMatrix = playerTwoShips;
@@ -267,6 +350,68 @@ public class BattleshipGame {
             System.out.println("-\n");
         }
     }
+    private void moveToNextPlayer() {
+        System.out.println("\nLOOK AWAY! Moving to next player in " + waitTime + " second(s)");
+        try {
+            Thread.sleep(waitTime*1000);
+        } catch (InterruptedException e) {
+
+        }
+        createSpace();
+    }
+    //attempts to attack opposing player given the current player and the coordinate to attack
+    //returns 1 if attack hit a ship, 0 if missed, and -1 if coordinate has already been guessed
+    private int attack(int player, int[] coord) {
+        
+        String[][] hitField = playerOneHitField;
+        String[][] opposingShipField = playerTwoShips;
+        Ship[] opposingShipObjects = playerTwoShipObjects;
+        
+        if (player == 2) {
+            
+            hitField = playerTwoHitField;
+            opposingShipObjects = playerOneShipObjects;
+            opposingShipField = playerOneShips;
+        }
+        
+        //check if this coordinate was already attacked before
+        if (opposingShipField[coord[0]][coord[1]].equals("X") || opposingShipField[coord[0]][coord[1]].equals("O")) {
+            System.out.println("\nYou've already attacked that coordinate. Try again.\n");
+            return -1;
+        
+        //check if this coordinate contains only the empty sea
+        } else if (opposingShipField[coord[0]][coord[1]].equals("~")) {
+            opposingShipField[coord[0]][coord[1]] = "O";
+            hitField[coord[0]][coord[1]] = "O";
+            System.out.println("\nYou missed!\n");
+            return 0;
+            
+        //otherwise, it's a hit
+        } else {
+            opposingShipField[coord[0]][coord[1]] = "X";
+            hitField[coord[0]][coord[1]] = "X";
+            System.out.println("\nHit!\n");
+
+            //update damaged/sunk status of enemy ship
+            for (int k = 0; k < opposingShipObjects.length; k++) {
+                
+                int[][] opposingShipCoords = opposingShipObjects[k].getCoords();
+                
+                for (int l = 0; l < opposingShipCoords.length; l++) {
+                    if (Arrays.equals(coord, opposingShipCoords[l])) {
+                        
+                        if (opposingShipObjects[k].damageSegment(coord)) {
+                            System.out.println("Enemy " + opposingShipObjects[k].getName() + " sunk!\n");
+                            if (player == 1) {
+                                playerTwoSunk++;
+                            } else {
+                                playerOneSunk++;
+                            }
+                        }
+                    }
+                }
+            }
+            return 1;
+        }
+    }
 }
-
-
