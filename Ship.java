@@ -21,13 +21,15 @@ public class Ship {
     //damages ship segment according to input coordinate
     //returns true if ship sunk and false if not
     public boolean damageSegment(int[] coord) {
+        
         for (int i = 0; i < coords.length; i++) {
-            if (coord.equals(coords[i])) {
+            if (Arrays.equals(coord, coords[i])) {
                 coordsValues[i] = 0;
                 break;
             }
         }
         for (int i = 0; i < coordsValues.length; i++) {
+
             if (coordsValues[i] == 1) {
                 return false;
             }
@@ -37,5 +39,11 @@ public class Ship {
     }
     public int[][] getCoords() {
         return coords;
+    }
+    public int[] getCoordsValues() {
+        return coordsValues;
+    }
+    public String getName() {
+        return name;
     }
 }
